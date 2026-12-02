@@ -29,6 +29,15 @@ identity, streaming, voice, and Silero tests passed locally after resolution.
 CI results are attached to the PRs and final commits. The known local full-suite
 caption-test failure documented in the PRs is not claimed resolved.
 
+Full CI on the combined #55 source had mixed outcomes:
+[push run 46995873772](https://github.com/notanonenough/reachy-companion/actions/runs/46995873772)
+passed, while [PR run 46995885881](https://github.com/notanonenough/reachy-companion/actions/runs/46995885881)
+ran 2001 tests with two failures and 30 skips:
+`test_repeated_slow_success_keeps_one_actual_slot` (status freshness) and
+`test_operator_privacy_fences_late_real_stt_content` (consumed frames 0 versus 160).
+Their causes are not established or repaired by archival closure. Retain the
+failed run as evidence; do not describe the full combined suite as consistently green.
+
 The remaining unfinished issues #26, #30, and #52 are closed as superseded by
 the new direction, not as successfully accepted results. Voice-choice issue #54
 is retained with its completed work in #55. No legacy task is automatically
