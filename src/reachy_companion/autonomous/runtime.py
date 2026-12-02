@@ -275,7 +275,8 @@ class Scheduler:
                 input_ref=refs[0] if len(refs)==1 else None,authority=self.state.authority.wire(),
                 lineage_id=audio.get('lineage_id'),source_boot=audio.get('source_boot'),sequence=audio.get('sequence'),
                 disposition='admitted' if admitted else 'blocked',
-                **({key:audio[key] for key in ('aggregation','turn_id','segments','earliest_deadline')} if audio.get('aggregation')=='endpoint_v1' else {}))
+                **({key:audio[key] for key in ('aggregation','turn_id','segments','earliest_deadline')} if audio.get('aggregation')=='endpoint_v1' else
+                   {key:audio[key] for key in ('aggregation','turn_id','sample_start','sample_end')} if audio.get('aggregation')=='stream_v2' else {}))
         if event.get('type')=='operator' and self.state.privacy:self.revoke_context(old_authority)
         if event.get('type')=='stop':
             if self.speech_adapter:self.speech_adapter.interrupt('stop',False)

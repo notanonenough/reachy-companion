@@ -26,6 +26,7 @@ def main():
     parser.add_argument('--trusted-private-lan', action='store_true')
     parser.add_argument('--private-audio-trace', type=Path)
     parser.add_argument('--private-audio-trace-seconds', type=float)
+    parser.add_argument('--audio-protocol', choices=('endpoint_v1','stream_v2'), default='endpoint_v1')
     args = parser.parse_args()
     if (args.private_audio_trace is None)!=(args.private_audio_trace_seconds is None) or (args.private_audio_trace is not None and args.role!='hub'):
         parser.error('One explicit Hub trace path and trace seconds required')
@@ -66,8 +67,8 @@ def main():
                     '--owner-file', str(path), '--controller', args.controller,
                     '--lifetime', 'lease', '--allow-capture-output', '--allow-agent-mute',
                     '--port', '8780', '--stop-port', '8781', '--listen', args.listen_device,
-                    '--audio-protocol', 'endpoint_v1',
-                    '--endpoint-max-seconds', '4', '--endpoint-silence-frames', '20']
+                    '--audio-protocol', args.audio_protocol,
+                    '--endpoint-max-seconds', '8' if args.audio_protocol=='stream_v2' else '4', '--endpoint-silence-frames', '20']
         if args.lease_datagram_port:
             sys.argv += ['--lease-datagram-port', str(args.lease_datagram_port)]
         return device_main()
@@ -93,6 +94,7 @@ def main():
                 '--peer-url', client.url, '--peer-stop-port', str(args.peer_stop_port),
                 '--source-boot', peer['source_boot'], '--lifetime', 'lease',
                 '--allow-capture-output', '--status-port', '8791', '--lease-progress-s', '.2']
+    sys.argv += ['--audio-protocol',args.audio_protocol]
     if args.private_audio_trace is not None:
         sys.argv += ['--private-audio-trace',str(args.private_audio_trace),
                      '--private-audio-trace-seconds',str(args.private_audio_trace_seconds)]
