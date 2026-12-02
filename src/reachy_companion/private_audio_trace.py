@@ -13,7 +13,7 @@ from .model_timing import project as project_model_timing
 
 KINDS=('session_begin','stt_result','stt_disposition','input_admission','main_request',
        'main_result','main_checked','speech_commit','speech_terminal','playback_stop','input_retry','main_transport')
-FIELDS=('endpoint_segment','aggregation','turn_id','segments','earliest_deadline','source_boot','sequence','lineage_id','audio_s','pcm_sha256','captured_end',
+FIELDS=('endpoint_segment','aggregation','turn_id','segments','earliest_deadline','sample_start','sample_end','source_boot','sequence','lineage_id','audio_s','pcm_sha256','captured_end',
         'capture_basis','started_at','ended_at','disposition','input_ref','task_id','attempt_id',
         'request_id','parent_input_ref','authority','operator_binding','final','stream_id','generation',
         'tts_frames','tts_complete','cancelled','output_sha256','tts_pcm_sha256','deadline',

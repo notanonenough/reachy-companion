@@ -13,7 +13,7 @@ from reachy_companion.autonomous.alsa_capture import AlsaCapture
 from reachy_companion.autonomous.alsa_pcm import AlsaPCM
 from reachy_companion.autonomous.audio_peer import diagnostic_operator,AudioPeer,create_server,owner_binding,lease_authority
 from reachy_companion.autonomous.playback import Playback
-from reachy_companion.autonomous.response_endpoint import ResponseEndpoint, TurnEndpoint, LegacyEndpoint
+from reachy_companion.autonomous.response_endpoint import ResponseEndpoint, TurnEndpoint, LegacyEndpoint, StreamingEndpoint
 from reachy_companion.autonomous.contracts import uid,decode
 from reachy_companion.autonomous.lease_datagram import LeaseDatagramServer
 from reachy_companion.autonomous.pcm_controls import StereoChannels,CaptureExclusion
@@ -100,13 +100,15 @@ def main():
     p.add_argument('--stop-port',type=int)
     p.add_argument('--capture-device',choices=('reachymini_audio_src','plug:reachymini_audio_src'))
     p.add_argument('--capture-channel',type=int,choices=(0,1),default=0)
+    p.add_argument('--replay-wav',type=Path)
     p.add_argument('--echo-tail-seconds',type=float,default=.2)
-    p.add_argument('--audio-protocol',choices=('endpoint_v1','legacy'),default='endpoint_v1')
+    p.add_argument('--audio-protocol',choices=('endpoint_v1','stream_v2','legacy'),default='endpoint_v1')
     p.add_argument('--endpoint-max-seconds',type=int,choices=range(1,9),default=8)
     p.add_argument('--endpoint-silence-frames',type=int,default=30)
     p.add_argument('--listen',default='127.0.0.1')
     p.add_argument('--lease-datagram-port',type=int)
     a=p.parse_args()
+    if a.replay_wav is not None and a.lifetime!='finite':raise ValueError('Recording replay is a finite probe only')
     if a.audio_protocol=='legacy' and a.lifetime!='finite':
         raise ValueError('Legacy audio protocol requires explicit finite probe lifetime')
     cfg=Config(a.config)
@@ -150,7 +152,8 @@ def main():
             raise RuntimeError('Mic activation owner mismatch')
         playback=Playback(AlsaPCM(cfg['audio']['playback_device']),chunk_frames=4096)
         peer=AudioPeer(playback,lambda:agent(cfg,'/operator'),owner,controller=a.controller,
-            mute_owner=(lambda:mute_owned_agent(cfg,owner)) if a.allow_agent_mute else None,lifetime=a.lifetime,source_boot=source)
+            mute_owner=(lambda:mute_owned_agent(cfg,owner)) if a.allow_agent_mute else None,lifetime=a.lifetime,source_boot=source,
+            input_protocol=a.audio_protocol)
         if a.lease_datagram_port is not None:
             datagram=LeaseDatagramServer(peer,cfg.token,a.listen,a.lease_datagram_port)
         server=create_server(peer,cfg.token,bind=a.listen,port=a.port,**({'stop_port':a.stop_port} if a.stop_port is not None else {}))
@@ -159,12 +162,16 @@ def main():
         import webrtcvad
         capture_device=a.capture_device or cfg['audio']['capture_device']
         report['capture_device']=capture_device
-        endpoint=(TurnEndpoint if a.audio_protocol=='endpoint_v1' else LegacyEndpoint)(webrtcvad.Vad(2),**endpoint_settings)
+        endpoint={'endpoint_v1':TurnEndpoint,'stream_v2':StreamingEndpoint,'legacy':LegacyEndpoint}[a.audio_protocol](webrtcvad.Vad(2),**endpoint_settings)
         start=time.monotonic()
         while not stop.is_set() and not peer.closed and (a.lifetime=='lease' or time.monotonic()-start<a.duration):
             if not peer.permitted():
                 endpoint.clear();time.sleep(.003);continue
-            if capture is None:capture=AlsaCapture(capture_device)
+            if capture is None:
+                if a.replay_wav is not None:
+                    from reachy_companion.autonomous.recorded_capture import RecordedCapture
+                    capture=RecordedCapture(a.replay_wav)
+                else:capture=AlsaCapture(capture_device)
             value=capture.read()
             if not value:time.sleep(.003);continue
             report['capture_frames']+=value['frames'];report['capture_timestamp_samples']+=1
@@ -184,7 +191,8 @@ def main():
             del mono
             report.update(no_response_windows=endpoint.no_response,endpoint_dropped=endpoint.dropped,endpoint_last_drop=endpoint.last_drop)
         report.update(elapsed_s=time.monotonic()-start,source_boot=peer.boot_id,controller_lease_started=peer.started_lease,
-            capture_timestamp_provenance='alsa_monotonic_available_position',peer_close_reason=peer.close_reason,
+            capture_timestamp_provenance='paced_recording_source_clock' if a.replay_wav is not None else 'alsa_monotonic_available_position',
+            physical_microphone_capture=a.replay_wav is None,peer_close_reason=peer.close_reason,
             max_operator_ms=peer.max_operator_ms,operator_requests=peer.operator_requests)
         report['accepted']=(peer.started_lease and report['capture_timestamp_samples']>0
             and (stop.is_set() or a.lifetime=='finite' and time.monotonic()-start>=a.duration or peer.close_reason=='controller_stop'))

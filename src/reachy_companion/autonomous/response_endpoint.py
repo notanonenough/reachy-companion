@@ -5,6 +5,7 @@ speech window for resuming an interrupted output.
 """
 import math
 import uuid
+from collections import deque
 
 
 class ResponseEndpoint:
@@ -105,6 +106,59 @@ class TurnEndpoint:
             else:
                 self.endpoint.started=True;self.endpoint.run=old.run;self.endpoint.silence=old.silence
             self.endpoint.feed(remainder)
+        return ready
+
+
+class StreamingEndpoint:
+    """Robot VAD, 300 ms pre-roll and 160 ms uploads; never finalize a cap as speech.
+
+    Only source samples define boundaries. Silence is sent through the final
+    packet; the remote backend does no endpointing and cannot reopen a turn.
+    """
+    def __init__(self, vad, *, max_seconds=8, silence_frames=20):
+        ResponseEndpoint(vad,max_seconds=max_seconds,silence_frames=silence_frames)
+        self.vad=vad;self.limit=int(max_seconds*16000);self.silence_frames=silence_frames
+        self.received=0;self.dropped=0;self.last_drop=None;self.no_response=0
+        self.clear()
+
+    def clear(self):
+        self.pending=bytearray();self.preroll=deque(maxlen=15);self.payload=bytearray()
+        self.run=self.silence=0;self.active=False;self.suppressed=False
+        self.turn_id=None;self.index=0;self.position=self.received
+
+    def feed(self, pcm, *, sample_start, captured_end):
+        if type(sample_start) is not int or sample_start<0 or len(pcm)%2 or len(pcm)>32000:
+            raise ValueError('Bounded source capture required')
+        if sample_start!=self.received:
+            self.received=sample_start;self.clear();self.dropped+=1;self.last_drop='capture_discontinuity'
+        self.received+=len(pcm)//2;self.pending.extend(pcm);ready=[]
+        while len(self.pending)>=640:
+            frame=bytes(self.pending[:640]);del self.pending[:640]
+            self.position+=320;speech=self.vad.is_speech(frame,16000)
+            self.run=self.run+1 if speech else 0
+            self.silence=0 if speech else self.silence+1
+            if self.suppressed:
+                if self.silence>=self.silence_frames:
+                    self.suppressed=False;self.preroll.clear();self.run=0
+                continue
+            if not self.active:
+                self.preroll.append(frame)
+                if self.run<5:continue
+                self.active=True;self.turn_id=uuid.uuid4().hex;self.index=0
+                self.payload.extend(b''.join(self.preroll));self.preroll.clear()
+                self.start=self.position-len(self.payload)//2;self.turn_start=self.start
+            else:self.payload.extend(frame)
+            reason=('silence' if self.silence>=self.silence_frames else
+                    'limit' if self.position-self.turn_start>=self.limit else 'chunk')
+            if len(self.payload)>=5120 or reason!='chunk' or self.index==0:
+                ready.append(dict(pcm=bytes(self.payload),captured_end=captured_end-(self.received-self.position)/16000,
+                    turn=dict(version=2,turn_id=self.turn_id,segment_index=self.index,end_reason=reason,
+                        final=reason!='chunk',sample_start=self.start,sample_end=self.position,clock_basis='source_capture_samples')))
+                self.payload.clear();self.start=self.position;self.index+=1
+            if reason!='chunk':
+                self.active=False;self.run=0
+                if reason=='limit':
+                    self.suppressed=True;self.dropped+=1;self.last_drop='turn_cap'
         return ready
 
 
