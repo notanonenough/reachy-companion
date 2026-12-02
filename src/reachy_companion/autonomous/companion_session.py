@@ -406,6 +406,7 @@ def main():
     parser.add_argument('--memory-readback',type=Path);parser.add_argument('--memory-readback-sha256')
     parser.add_argument('--private-audio-trace',type=Path)
     parser.add_argument('--private-audio-trace-seconds',type=float)
+    parser.add_argument('--audio-protocol',choices=('endpoint_v1','stream_v2'),default='endpoint_v1')
     args=parser.parse_args()
     if args.lifetime=='finite' and args.duration is None:args.duration=60
     if (not args.allow_capture_output or args.output.exists()
@@ -452,6 +453,8 @@ def _run_session_cli(args,private_trace):
         if initial.get('lifetime')!='lease':raise ValueError('Device must explicitly select the lease protocol')
         authority=lease_authority(initial.get('lease_binding'))
     elif initial.get('lifetime','finite')!='finite':raise ValueError('Do not mix finite and lease protocols')
+    if initial.get('audio_protocol','endpoint_v1')!=args.audio_protocol:
+        raise ValueError('Robot and Hub must explicitly select the same audio protocol')
     motion=None;audio=speech=poller=lease=server=scheduler=datagram=None
     stop=SignalStop();latest={};lock=threading.Lock();report=None;server_thread=None
     def publish(value):
@@ -481,10 +484,15 @@ def _run_session_cli(args,private_trace):
             ready=motion.refresh()
             if not (ready['motion_allowed'] or ready.get('tracking_ready')):raise ValueError('Current bounded motor owner not ready')
         stt_deadline=cfg.get('production',{}).get('stt_deadline_s',2)
-        audio=AudioAdapter(HttpSTT(companion['network']['compute_url'],companion.token,timeout=stt_deadline,
-            diagnostics=cfg.get('production',{}).get('stt_diagnostics',False)),
+        streaming=args.audio_protocol=='stream_v2'
+        from ..speech_input import HttpSpeechInput
+        stt=(HttpSpeechInput(companion['network']['compute_url'],companion.token,timeout=stt_deadline) if streaming else
+            HttpSTT(companion['network']['compute_url'],companion.token,timeout=stt_deadline,
+                diagnostics=cfg.get('production',{}).get('stt_diagnostics',False)))
+        audio=AudioAdapter(stt,
             result_ttl_s=stt_deadline,
-            **({'continuous_input':True,'endpoint_v1':True} if cfg.get('production') else {}))
+            **({'continuous_input':True,'streaming_input':True} if streaming else
+                {'continuous_input':True,'endpoint_v1':True} if cfg.get('production') else {}))
         pcm=Playback(RemotePCM(client,stop_port=args.peer_stop_port,source_boot=args.source_boot,
             max_streams=32 if args.lifetime=='finite' else None,lifetime=args.lifetime),chunk_frames=4096,
             motion=motion if cfg['actuators']!='bounded_stock' else None)
