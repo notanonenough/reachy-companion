@@ -1,5 +1,23 @@
 # Reachy Companion
 
+> **Legacy с 3 декабря 2026.** Новая разработка ведётся в
+> [Reachy Companion Platform](https://github.com/notanonenough/reachy-companion-platform):
+> актуальная официальная платформа → локальный английский разговор → собственная инициатива.
+> Этот репозиторий сохраняется как справочник и источник данных перехода.
+> Прежняя очередь работ не возобновляется автоматически.
+
+**Read-only archive:** [final snapshot and limitations](ARCHIVE.md).
+Archival merges preserve experiments; they are not a new accepted release or deployment.
+
+Точки входа нового проекта: [инструкции агентам](https://github.com/notanonenough/reachy-companion-platform/blob/main/AGENTS.md),
+[текущее состояние](https://github.com/notanonenough/reachy-companion-platform/blob/main/memory/STATE.md),
+[план](https://github.com/notanonenough/reachy-companion-platform/blob/main/PLAN.md),
+[точечный справочник legacy](https://github.com/notanonenough/reachy-companion-platform/blob/main/docs/LEGACY.md).
+Новый репозиторий приватный; нужен доступ владельца. Папка установленного runtime
+не переименована: его пути, данные и запуск учитываются отдельно при миграции.
+
+Ниже — описание прежней реализации и её эксплуатации.
+
 Автономный компаньон Reachy Mini: робот захватывает звук и выполняет движения,
 Raspberry Pi Hub ведёт цикл решений и координирует работу, Mac выполняет
 распознавание, генерацию речи и моделей, Xiaomi/OpenWrt связывает устройства.
