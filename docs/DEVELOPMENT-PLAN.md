@@ -1,5 +1,10 @@
 # Карта разработки Reachy Companion
 
+> **Historical plan — retired on 3 December 2026 at the owner's direction.**
+> Development continues in the new [platform plan](https://github.com/notanonenough/reachy-companion-platform/blob/main/PLAN.md).
+> Active labels, owners, and contact times below are preserved history, not current tasks.
+> See [archive disposition](../ARCHIVE.md). Unfinished work is superseded, not accepted.
+
 Обновлено: 27 ноября 2026, Asia/Baku. Единственный редактор — ведущий `/root`.
 Основание: [правила работы](../AGENTS.md), [решения 1–38](REVIEW-NOTES.md),
 [целевое поведение](BEHAVIOR.md). Карта описывает проверенный исходный код;

@@ -2,6 +2,10 @@
 
 ## Статус legacy
 
+**Read-only archive.** See [ARCHIVE.md](ARCHIVE.md) for the final snapshot,
+experimental limitations, and migration boundary. Historical workflow rules below
+do not reopen the old backlog or authorize installing the final archive on devices.
+
 Решением владельца от 3 декабря 2026 новая разработка перенесена в
 [reachy-companion-platform](https://github.com/notanonenough/reachy-companion-platform).
 Начинай актуальную работу с его AGENTS, memory/STATE и PLAN. Старые карточки,

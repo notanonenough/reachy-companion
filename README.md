@@ -6,6 +6,9 @@
 > Этот репозиторий сохраняется как справочник и источник данных перехода.
 > Прежняя очередь работ не возобновляется автоматически.
 
+**Read-only archive:** [final snapshot and limitations](ARCHIVE.md).
+Archival merges preserve experiments; they are not a new accepted release or deployment.
+
 Точки входа нового проекта: [инструкции агентам](https://github.com/notanonenough/reachy-companion-platform/blob/main/AGENTS.md),
 [текущее состояние](https://github.com/notanonenough/reachy-companion-platform/blob/main/memory/STATE.md),
 [план](https://github.com/notanonenough/reachy-companion-platform/blob/main/PLAN.md),
