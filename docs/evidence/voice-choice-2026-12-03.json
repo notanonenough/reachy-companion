@@ -1,0 +1,324 @@
+{
+  "selected_sample": 5,
+  "liked": [
+    2,
+    4,
+    5
+  ],
+  "worst": [
+    7
+  ],
+  "feedback": "Первая: 2,4,5 хорошие; 7 наихудший. Вторая: не очень. Третья: ещё хуже. Сохранить каждый и пока использовать 5.",
+  "backend": "silero",
+  "model": "v5_6_ru",
+  "speaker": "xenia",
+  "model_sha256": "04cc9b1d08ce38bcaa9d02c488d80d3e6806d17f7eaa7c95982f36a3cbf50b2e",
+  "processing": {
+    "native_pace": true,
+    "native_pitch": true,
+    "eq": false,
+    "loudness_lufs": -20,
+    "output": "16000 Hz mono S16LE"
+  },
+  "samples_directory": "/Users/notanonenough/Downloads/Reachy-Voice-Samples-2026-12-03",
+  "audition": [
+    {
+      "ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "completed": [
+        {
+          "sample": 0,
+          "frames": 114035,
+          "consumed_frames": 114035,
+          "verified_stopped": true
+        },
+        {
+          "sample": 1,
+          "frames": 137330,
+          "consumed_frames": 137330,
+          "verified_stopped": true
+        },
+        {
+          "sample": 2,
+          "frames": 122201,
+          "consumed_frames": 122201,
+          "verified_stopped": true
+        },
+        {
+          "sample": 3,
+          "frames": 139601,
+          "consumed_frames": 139601,
+          "verified_stopped": true
+        },
+        {
+          "sample": 4,
+          "frames": 142987,
+          "consumed_frames": 142987,
+          "verified_stopped": true
+        },
+        {
+          "sample": 5,
+          "frames": 133316,
+          "consumed_frames": 133316,
+          "verified_stopped": true
+        },
+        {
+          "sample": 6,
+          "frames": 112564,
+          "consumed_frames": 112564,
+          "verified_stopped": true
+        },
+        {
+          "sample": 7,
+          "frames": 136155,
+          "consumed_frames": 136155,
+          "verified_stopped": true
+        },
+        {
+          "sample": 8,
+          "frames": 134484,
+          "consumed_frames": 134484,
+          "verified_stopped": true
+        },
+        {
+          "sample": 9,
+          "frames": 121852,
+          "consumed_frames": 121852,
+          "verified_stopped": true
+        },
+        {
+          "sample": 10,
+          "frames": 111154,
+          "consumed_frames": 111154,
+          "verified_stopped": true
+        }
+      ],
+      "errors": [],
+      "capture_opened": false,
+      "motor_commands": 0,
+      "microphone_restored": true,
+      "accepted": true,
+      "elapsed_s": 88.06171612800063
+    },
+    {
+      "ids": [
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "completed": [
+        {
+          "sample": 11,
+          "frames": 148875,
+          "consumed_frames": 148875,
+          "verified_stopped": true
+        },
+        {
+          "sample": 12,
+          "frames": 133211,
+          "consumed_frames": 133211,
+          "verified_stopped": true
+        },
+        {
+          "sample": 13,
+          "frames": 151907,
+          "consumed_frames": 151907,
+          "verified_stopped": true
+        },
+        {
+          "sample": 14,
+          "frames": 154775,
+          "consumed_frames": 154775,
+          "verified_stopped": true
+        },
+        {
+          "sample": 15,
+          "frames": 144221,
+          "consumed_frames": 144221,
+          "verified_stopped": true
+        },
+        {
+          "sample": 16,
+          "frames": 121702,
+          "consumed_frames": 121702,
+          "verified_stopped": true
+        },
+        {
+          "sample": 17,
+          "frames": 147823,
+          "consumed_frames": 147823,
+          "verified_stopped": true
+        },
+        {
+          "sample": 18,
+          "frames": 146507,
+          "consumed_frames": 146507,
+          "verified_stopped": true
+        },
+        {
+          "sample": 19,
+          "frames": 133464,
+          "consumed_frames": 133464,
+          "verified_stopped": true
+        },
+        {
+          "sample": 20,
+          "frames": 117195,
+          "consumed_frames": 117195,
+          "verified_stopped": true
+        }
+      ],
+      "errors": [],
+      "capture_opened": false,
+      "motor_commands": 0,
+      "microphone_restored": true,
+      "accepted": true,
+      "elapsed_s": 87.67273647900038
+    },
+    {
+      "ids": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "completed": [
+        {
+          "sample": 21,
+          "frames": 145132,
+          "consumed_frames": 145132,
+          "verified_stopped": true
+        },
+        {
+          "sample": 22,
+          "frames": 128331,
+          "consumed_frames": 128331,
+          "verified_stopped": true
+        },
+        {
+          "sample": 23,
+          "frames": 145731,
+          "consumed_frames": 145731,
+          "verified_stopped": true
+        },
+        {
+          "sample": 24,
+          "frames": 149118,
+          "consumed_frames": 149118,
+          "verified_stopped": true
+        },
+        {
+          "sample": 25,
+          "frames": 139817,
+          "consumed_frames": 139817,
+          "verified_stopped": true
+        },
+        {
+          "sample": 26,
+          "frames": 118880,
+          "consumed_frames": 118880,
+          "verified_stopped": true
+        },
+        {
+          "sample": 27,
+          "frames": 142842,
+          "consumed_frames": 142842,
+          "verified_stopped": true
+        },
+        {
+          "sample": 28,
+          "frames": 142286,
+          "consumed_frames": 142286,
+          "verified_stopped": true
+        },
+        {
+          "sample": 29,
+          "frames": 129468,
+          "consumed_frames": 129468,
+          "verified_stopped": true
+        },
+        {
+          "sample": 30,
+          "frames": 112083,
+          "consumed_frames": 112083,
+          "verified_stopped": true
+        }
+      ],
+      "errors": [],
+      "capture_opened": false,
+      "motor_commands": 0,
+      "microphone_restored": true,
+      "accepted": true,
+      "elapsed_s": 84.79698968699995
+    },
+    {
+      "ids": [
+        95
+      ],
+      "completed": [
+        {
+          "sample": 95,
+          "frames": 55400,
+          "consumed_frames": 55400,
+          "verified_stopped": true
+        }
+      ],
+      "errors": [],
+      "capture_opened": false,
+      "motor_commands": 0,
+      "microphone_restored": true,
+      "accepted": true,
+      "elapsed_s": 3.5339034970002103
+    }
+  ],
+  "worker_http": {
+    "frames": 55400,
+    "first_pcm_s": 1.1014706660062075,
+    "total_s": 1.1151577080599964,
+    "receipts": [
+      {
+        "complete": true,
+        "gain": 1,
+        "limiter_peak": null,
+        "samples_above_soft_limit": 0,
+        "input": {
+          "samples": 55400,
+          "rms": 3286.382541033656,
+          "peak": 21904,
+          "rail_samples": 0
+        },
+        "output": {
+          "samples": 55400,
+          "rms": 3286.382541033656,
+          "peak": 21904,
+          "rail_samples": 0
+        },
+        "acoustic_audibility_verified": false
+      }
+    ]
+  }
+}

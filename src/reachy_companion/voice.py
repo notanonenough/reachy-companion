@@ -49,8 +49,15 @@ class Pipeline:
         self.stt = Recognizer(config)
         from .sound_events import SoundEvents
         self.sounds = SoundEvents(config)
-        self.tts = PiperVoice.load(config.path(config['models']['tts']['path']),
-                                   include_alignments=config['conversation']['expressions'].get('speech_sync', {}).get('phoneme_alignments', False))
+        if config['tts'].get('backend','piper')=='silero':
+            from .silero_tts import SileroVoice
+            selected=config['tts']['silero']
+            self.tts=SileroVoice(config.path(selected['path']),selected['sha256'],selected['speaker'])
+            self.tts_identity=dict(self.tts.identity)
+        else:
+            self.tts = PiperVoice.load(config.path(config['models']['tts']['path']),
+                                       include_alignments=config['conversation']['expressions'].get('speech_sync', {}).get('phoneme_alignments', False))
+            self.tts_identity=dict(backend='piper')
         self.tts_settings = SynthesisConfig(**config['tts']['synthesis'])
         self.phase = 'idle'
         LOG.info('models_ready')
@@ -423,7 +430,8 @@ def create_server(config, worker=False, *, pipeline=None):
         def do_GET(self):
             if self.path == '/health':
                 self.reply(200, {'ok': True, 'phase': pipeline.phase, 'service': 'compute-worker' if worker else 'local-voice',
-                                 'transcription':transcription.status()})
+                                 'transcription':transcription.status(),
+                                 **({'tts':pipeline.tts_identity} if hasattr(pipeline,'tts_identity') else {})})
             elif self.path == '/status' and self.authorized():
                 try:
                     robot = {'via': 'hub'} if worker else pipeline.request(pipeline.config['network']['agent_url'] + '/status', authenticated=True)
