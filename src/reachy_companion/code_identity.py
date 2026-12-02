@@ -19,7 +19,7 @@ MODULES = {'reachy_companion'} | {'reachy_companion.' + name for name in (
     'imu_readout lease_diagnostics motion_limits motion_policy motion_proxy owned_http provisional_stt '
     'model_timing private_audio_trace production_logs production_status recognition replay router sound_events sound_monitor '
     'semantic_observer sensory_bridge sensory_loop snapshot_vision '
-    'speech_clock speech_motion spoken_reply spoken_reply_sdk spoken_vision token_stream transcription voice volume worker_container').split()}
+    'speech_clock speech_motion spoken_reply spoken_reply_sdk spoken_vision token_stream transcription voice volume worker_container silero_tts').split()}
 
 
 def source_manifest(root, package_root):
