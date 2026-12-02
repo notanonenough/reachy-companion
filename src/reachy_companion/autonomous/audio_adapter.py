@@ -77,12 +77,15 @@ class HttpSTT:
 
 
 class AudioAdapter:
-    def __init__(self, stt, *, clock=time.monotonic,continuous_input=False,result_ttl_s=2,endpoint_v1=False):
+    def __init__(self, stt, *, clock=time.monotonic,continuous_input=False,result_ttl_s=2,endpoint_v1=False,streaming_input=False):
         if type(continuous_input) is not bool:raise ValueError('Explicit continuous input mode')
         if type(result_ttl_s) not in (int,float) or not math.isfinite(result_ttl_s) or not .5<=result_ttl_s<=15:
             raise ValueError('Bounded recognition result TTL required')
         if type(endpoint_v1) is not bool:raise ValueError('Explicit endpoint protocol mode')
         self.endpoint_v1=endpoint_v1
+        if type(streaming_input) is not bool or streaming_input and (endpoint_v1 or not continuous_input):
+            raise ValueError('Streaming input requires its own continuous protocol')
+        self.streaming_input=streaming_input;self.stream_queue=deque();self.stream_capture=None
         self.turn_capture=None;self.turn_text=[];self.turn_segments=[]
         self.turn_dropped=0;self.last_turn_drop=None
         self.result_ttl_s=result_ttl_s
@@ -130,9 +133,11 @@ class AudioAdapter:
             self._withdraw()
 
     def _withdraw(self, reason=None):
-        if reason and self.turn_capture:
+        if reason and (self.turn_capture or self.stream_capture):
             self.turn_dropped+=1;self.last_turn_drop=reason
         self.turn_capture=None;self.turn_text=[];self.turn_segments=[]
+        self.stream_queue.clear();self.stream_capture=None
+        if self.streaming_input:self.stt.cancel()
         if self.result and getattr(self,'private_trace',None) is not None:
             observation=self.result[0]
             emit(self,'stt_disposition',lineage_id=observation['lineage_id'],
@@ -171,6 +176,9 @@ class AudioAdapter:
                     if fresh_for_admission:
                         if self.endpoint_v1:
                             text=self.finish_segment(observation,text,error)
+                        if self.streaming_input and error:
+                            self.abandon_turn('upload_error')
+                            text=None
                         if text is None:
                             pass  # A recognized nonfinal segment is not a no-response.
                         elif error or not text.strip():
@@ -189,9 +197,12 @@ class AudioAdapter:
                                 capture_age_ms=(math.ceil if self.endpoint_v1 else int)((now-observation['captured_end'])*1000),
                                 ttl_ms=int(self.result_ttl_s*1000), confirmed=False))
                             if 'aggregation' in observation:event['audio'].update(observation['aggregation'])
-                            event['audio']['stt_provenance']='pc_http_stt' if type(self.stt) is HttpSTT else 'fixture_or_unverified_stt'
+                            event['audio']['stt_provenance']='pc_http_stt' if isinstance(self.stt,HttpSTT) else 'fixture_or_unverified_stt'
                     else:
                         self.counts['stale'] += 1
+                        if self.streaming_input:self.abandon_turn('stale_stream_result')
+            if self.streaming_input and not self.pending and self.stream_queue:
+                self.pending=self.stream_queue.popleft()
             if self.pending and not self.job and allow_start:
                 observation, self.pending = self.pending, None
                 # A deferred next turn starts only after the protected final's
@@ -210,8 +221,8 @@ class AudioAdapter:
                         text, error = '', None
                         pcm = observation.pop('pcm')
                         try:
-                            text = self.stt.transcribe(pcm)
-                            if not isinstance(text, str) or len(text) > 1024:
+                            text = self.stt.feed(pcm,observation['turn'],observation['upload_epoch']) if self.streaming_input else self.stt.transcribe(pcm)
+                            if not (self.streaming_input and text is None) and (not isinstance(text, str) or len(text) > 1024):
                                 raise ValueError('STT text cap')
                         except Exception as exc:
                             error = type(exc).__name__
@@ -225,14 +236,14 @@ class AudioAdapter:
                                     audio_s=observation['audio_s'],pcm_sha256=observation['pcm_sha256'],
                                     captured_end=observation['captured_end'],capture_basis='hub_monotonic_conservative_mapping',
                                     started_at=started,ended_at=self.clock(),authority=observation['authority'].wire() if isinstance(observation['authority'],Authority) else None,
-                                    disposition='stale' if not fresh else 'error' if error else 'recognized' if text.strip() else 'empty',error_kind=error,
-                                    **({'endpoint_segment':observation['turn']} if self.endpoint_v1 else {}))
+                                    disposition='stale' if not fresh else 'error' if error else 'uploaded' if text is None else 'recognized' if text.strip() else 'empty',error_kind=error,
+                                    **({'endpoint_segment':observation['turn']} if self.endpoint_v1 or self.streaming_input else {}))
                             if error:
                                 self.counts['errors'] += 1
                                 if error in ('TimeoutError','socket.timeout'):self.counts['timeouts'] += 1
                                 self.last_error=error
                             self.diagnostics.append(dict(lineage_id=observation['lineage_id'],
-                                outcome='stale' if not fresh else 'error' if error else 'recognized' if text.strip() else 'empty',
+                                outcome='stale' if not fresh else 'error' if error else 'uploaded' if text is None else 'recognized' if text.strip() else 'empty',
                                 error_class=error, stt_s=round(max(0,self.clock()-started),4),
                                 capture_to_result_s=round(max(0,self.clock()-observation['captured_end']),4),
                                 audio_s=observation['audio_s'],
@@ -241,10 +252,12 @@ class AudioAdapter:
                                 self.result = observation, generation, text, error
                             else:
                                 self.counts['stale'] += 1
+                                if self.streaming_input:self.abandon_turn('stale_stream_worker')
                     self.job = threading.Thread(target=work, daemon=True)
                     self.job.start()
                 else:
                     self.counts['stale'] += 1
+                    if self.streaming_input:self.abandon_turn('stale_stream_chunk')
             return event
 
     def _fresh(self, observation, generation):
@@ -291,9 +304,18 @@ class AudioAdapter:
             raise ValueError('Owned echo requires reference')
         if self.endpoint_v1:
             from .audio_turn import segment
-            try:turn=segment(turn,len(pcm)//2)
+            try:
+                turn=segment(turn,len(pcm)//2)
+                if turn['version']!=1:raise ValueError('Endpoint v1 required')
             except ValueError:
                 self.abandon_turn('invalid_segment');return False
+        elif self.streaming_input:
+            from .audio_turn import segment
+            try:
+                turn=segment(turn,len(pcm)//2)
+                if turn['version']!=2:raise ValueError('Streaming protocol required')
+            except ValueError:
+                self.abandon_turn('invalid_stream_chunk');return False
         elif turn is not None:
             # Legacy mode never silently reclassifies a typed deadline as final.
             return False
@@ -304,14 +326,16 @@ class AudioAdapter:
                     or not 0 <= now-captured_end <= .25 or authority != self.authority
                     or tuple(operator_binding) != self.operator_signature[0]):
                 self.counts['stale'] += 1
-                if self.endpoint_v1:self.abandon_turn('stale_or_reordered')
+                if self.endpoint_v1 or self.streaming_input:self.abandon_turn('stale_or_reordered')
                 return False
             previous_sequence=self.sequence
             self.sequence = sequence
             if origin == 'owned_playback':
                 self.counts['echo'] += 1
-                if self.endpoint_v1:self.abandon_turn('echo')
+                if self.endpoint_v1 or self.streaming_input:self.abandon_turn('echo')
                 return False
+            if self.streaming_input:
+                return self.submit_stream(pcm,turn,source_boot,sequence,captured_end,authority,echo_reference)
             deferred=False
             if self.endpoint_v1:
                 disposition=self.accept_segment(turn,sequence,captured_end,previous_sequence,now)
@@ -327,6 +351,32 @@ class AudioAdapter:
                 lineage_id=source_boot+':'+str(sequence),**({'turn':turn,'deferred_turn':deferred} if self.endpoint_v1 else {}))
             self.counts['submitted'] += 1
             return True
+
+    def submit_stream(self,pcm,turn,source_boot,sequence,captured_end,authority,echo_reference):
+        current=self.stream_capture
+        if turn['segment_index']==0:
+            if current:self.abandon_turn('replaced_stream')
+            current=dict(turn=turn,sequence=sequence,start=turn['sample_start'],hash=hashlib.sha256())
+            self.stream_capture=current
+        elif (current is None or current['turn']['final'] or current['turn']['turn_id']!=turn['turn_id']
+                or turn['segment_index']!=current['turn']['segment_index']+1 or sequence!=current['sequence']+1
+                or turn['sample_start']!=current['turn']['sample_end']):
+            self.abandon_turn('stream_discontinuity');return False
+        if len(self.stream_queue)>=8 or turn['sample_end']-current['start']>128000 or turn['end_reason']=='limit':
+            self.abandon_turn('stream_cap');return False
+        current['hash'].update(pcm);current.update(turn=turn,sequence=sequence)
+        observation=dict(pcm=pcm,audio_s=len(pcm)/32000,pcm_sha256=hashlib.sha256(pcm).hexdigest(),
+            source_boot=source_boot,sequence=sequence,captured_end=captured_end,deadline=captured_end+self.result_ttl_s,
+            authority=authority,operator_signature=self.operator_signature,echo_reference=echo_reference,
+            lineage_id=source_boot+':'+str(sequence),turn=turn,upload_epoch=self.stt.epoch)
+        if turn['final']:
+            observation.update(pcm_sha256=current['hash'].hexdigest(),lineage_id=source_boot+':turn:'+turn['turn_id'],
+                audio_s=(turn['sample_end']-current['start'])/16000,
+                aggregation=dict(aggregation='stream_v2',turn_id=turn['turn_id'],
+                    sample_start=current['start'],sample_end=turn['sample_end']))
+            self.stream_capture=None
+        self.stream_queue.append(observation);self.latest_utterance_sequence=sequence;self.counts['submitted']+=1
+        return True
 
     def begin_turn(self, turn, sequence, captured_end, deadline):
         self.turn_capture=dict(turn=turn,sequence=sequence,deadline=deadline,
@@ -413,10 +463,11 @@ class AudioAdapter:
 
     def status(self):
         with self.lock:
-            return dict(execution_busy=bool(self.job and self.job.is_alive()),
-                        pending=self.pending is not None, source_boot=self.source,
+            return dict(execution_busy=bool(self.job and self.job.is_alive() or
+                        self.streaming_input and self.stt.cleanup and self.stt.cleanup.is_alive()),
+                        pending=self.pending is not None or bool(self.stream_queue), source_boot=self.source,
                         last_sequence=self.sequence,latest_utterance_sequence=self.latest_utterance_sequence, counts=dict(self.counts),
                         last_error=self.last_error, recent=list(self.diagnostics),
-                        waiting_terminal=bool(type(self.stt) is HttpSTT and self.stt.waiting_terminal),
+                        waiting_terminal=bool(isinstance(self.stt,HttpSTT) and self.stt.waiting_terminal),
                         allowed=self.allowed, processing_paused=self.processing_paused, result_ttl_s=self.result_ttl_s,
                         endpoint_v1=self.endpoint_v1,turn_dropped=self.turn_dropped,last_turn_drop=self.last_turn_drop)

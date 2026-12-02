@@ -41,7 +41,9 @@ def lease_authority(value):
 
 
 class AudioPeer:
-    def __init__(self, playback, operator, expected_owner, *, controller, clock=time.monotonic, mute_owner=None,lifetime='finite',source_boot=None):
+    def __init__(self, playback, operator, expected_owner, *, controller, clock=time.monotonic, mute_owner=None,lifetime='finite',source_boot=None,input_protocol='endpoint_v1'):
+        if input_protocol not in ('endpoint_v1','stream_v2','legacy'):raise ValueError('Explicit input protocol')
+        self.input_protocol=input_protocol
         if type(lifetime) is not str or lifetime not in ('finite','lease'):raise ValueError('Explicit audio lifetime')
         self.lifetime=lifetime;self.stream_high_water=0;self.stream_records={};self.reservation_handlers=0
         self.playback, self.operator, self.expected_owner = playback, operator, dict(expected_owner)
@@ -175,7 +177,9 @@ class AudioPeer:
             raise ValueError('Bounded mono16k observation')
         if turn is not None:
             from .audio_turn import segment
-            try:turn=segment(turn,len(pcm)//2)
+            try:
+                turn=segment(turn,len(pcm)//2)
+                if turn['version']!=(2 if self.input_protocol=='stream_v2' else 1):raise ValueError('Input protocol mismatch')
             except ValueError:
                 with self.lock:self._drop_observations('invalid_segment')
                 raise
@@ -199,9 +203,10 @@ class AudioPeer:
                         or turn['sample_start']!=previous['sample_end']):
                     self._drop_observations('discontinuity',turn['turn_id']);return False
                 samples=len(pcm)//2
-                if (len(self.observation_queue)>=3 or self.observation_samples+samples>192000
+                streaming=turn['version']==2
+                if (len(self.observation_queue)>=(8 if streaming else 3) or self.observation_samples+samples>192000
                         or turn['sample_end']-self.capture_turn_start>192000
-                        or turn['segment_index']==2 and not turn['final']):
+                        or not streaming and turn['segment_index']==2 and not turn['final']):
                     self._drop_observations('turn_cap',turn['turn_id']);return False
                 self.observation=None  # Never mix legacy and typed observations.
                 self.sequence+=1
@@ -248,7 +253,7 @@ class AudioPeer:
         if body.pop('controller', None) != self.controller:
             raise ValueError('Controller owner mismatch')
         if path == '/status':
-            return dict(source_boot=self.boot_id,lifetime=self.lifetime,
+            return dict(source_boot=self.boot_id,lifetime=self.lifetime,audio_protocol=self.input_protocol,
                 lease_binding=owner_binding(self.expected_owner) if self.lifetime=='lease' else None,
                 stream_high_water=self.stream_high_water,stream_records=len(self.stream_records),
                 closed=self.closed, permitted=self.permitted(), operator_ready=self.operator_ready(),
