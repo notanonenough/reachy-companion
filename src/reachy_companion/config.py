@@ -135,6 +135,8 @@ class Config:
             raise ValueError('TTS length_scale must be between 0.5 and 2')
         if not -1200 <= self.data['tts']['pitch_cents'] <= 1200:
             raise ValueError('TTS pitch must be between -1200 and 1200 cents')
+        from .silero_tts import validate_settings as validate_tts
+        validate_tts(self.data['tts'])
         eq = self.data['tts'].get('playback_eq', {})
         if eq.get('enabled', False):
             if not 20 <= eq['highpass_hz'] <= 300:
